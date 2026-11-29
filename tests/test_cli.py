@@ -313,3 +313,53 @@ def test_norm_unknown_activity(monkeypatch, capsys):
         monkeypatch, capsys, ["10", "м", "70", "175", "30", "лежачая", "0"]
     )
     assert "Ошибка: неизвестный уровень активности" in out
+
+
+def test_save_report_text(monkeypatch, capsys, tmp_path):
+    catalog = ProductCatalog(_csv(tmp_path))
+    path = tmp_path / "report.txt"
+    out = _run_menu(
+        monkeypatch, capsys,
+        ["4", "Хлеб", "200", "завтрак", "11", str(path), "0"],
+        catalog,
+    )
+    assert "Отчёт сохранён:" in out
+    assert "(записей: 1)" in out
+    text = path.read_text(encoding="utf-8")
+    assert "завтрак: Хлеб, 200 г — 500.0 ккал" in text
+    assert "Итого: 500.0 ккал" in text
+
+
+def test_save_report_csv_upper_extension(monkeypatch, capsys, tmp_path):
+    catalog = ProductCatalog(_csv(tmp_path))
+    path = tmp_path / "REPORT.CSV"
+    _run_menu(
+        monkeypatch, capsys,
+        ["4", "Яблоко", "100", "обед", "4", "Хлеб", "100", "ужин",
+         "11", str(path), "0"],
+        catalog,
+    )
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("приём пищи,продукт,")
+    assert len(lines) == 4
+    assert lines[-1].startswith("итого,,,302.0")
+
+
+def test_save_report_empty_diary(monkeypatch, capsys, tmp_path):
+    path = tmp_path / "empty.txt"
+    out = _run_menu(monkeypatch, capsys, ["11", str(path), "0"])
+    assert "(записей: 0)" in out
+    assert "Записей нет" in path.read_text(encoding="utf-8")
+
+
+def test_save_report_unsupported_extension(monkeypatch, capsys, tmp_path):
+    path = tmp_path / "report.json"
+    out = _run_menu(monkeypatch, capsys, ["11", str(path), "0"])
+    assert "Отчёт сохраняется только в файлы .txt и .csv." in out
+    assert not path.exists()
+
+
+def test_save_report_write_error(monkeypatch, capsys, tmp_path):
+    path = tmp_path / "нет-папки" / "report.txt"
+    out = _run_menu(monkeypatch, capsys, ["11", str(path), "0"])
+    assert "Не удалось записать файл." in out

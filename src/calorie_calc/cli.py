@@ -1,4 +1,4 @@
-"""Консольное меню: импорт, поиск, порция, рацион, норма, экспорт и правка каталога."""
+"""Консольное меню: импорт, поиск, порция, рацион, норма, отчёт, экспорт и правка каталога."""
 
 from calorie_calc.catalog import ProductCatalog
 from calorie_calc.csv_import import CsvRowError
@@ -6,6 +6,7 @@ from calorie_calc.json_import import JsonItemError
 from calorie_calc.diary import MEAL_TYPES, MealEntry, total_nutrients
 from calorie_calc.models import PortionNutrients, Product
 from calorie_calc.norm import ACTIVITY_LEVELS, compare_with_norm, daily_norm
+from calorie_calc.report import export_report_csv, export_report_text
 
 MENU = """
 1. Импорт продуктов из файла (CSV или JSON)
@@ -18,6 +19,7 @@ MENU = """
 8. Удалить продукт из каталога
 9. Изменить продукт в каталоге
 10. Дневная норма и сравнение с рационом
+11. Сохранить дневной отчёт в файл (TXT или CSV)
 0. Выход"""
 
 
@@ -213,6 +215,25 @@ def _norm(diary: list[MealEntry]) -> None:
         print("Съедено ровно по норме.")
 
 
+REPORT_WRITERS = {".txt": export_report_text, ".csv": export_report_csv}
+
+
+def _save_report(diary: list[MealEntry]) -> None:
+    """Сохранить отчёт за день в текстовый или CSV файл по расширению."""
+    path = input("Путь к файлу отчёта (.txt или .csv): ").strip()
+    suffix = path[path.rfind("."):].lower() if "." in path else ""
+    writer = REPORT_WRITERS.get(suffix)
+    if writer is None:
+        print("Отчёт сохраняется только в файлы .txt и .csv.")
+        return
+    try:
+        saved = writer(diary, path)
+    except OSError:
+        print("Не удалось записать файл.")
+        return
+    print(f"Отчёт сохранён: {saved} (записей: {len(diary)}).")
+
+
 def run(catalog: ProductCatalog | None = None) -> None:
     """Цикл меню до выбора пункта «Выход»."""
     if catalog is None:
@@ -243,5 +264,7 @@ def run(catalog: ProductCatalog | None = None) -> None:
             _edit_product(catalog)
         elif choice == "10":
             _norm(diary)
+        elif choice == "11":
+            _save_report(diary)
         else:
             print("Неизвестный пункт меню.")
