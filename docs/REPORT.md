@@ -74,6 +74,7 @@
 | `tests/test_end_to_end.py` | сценарий «импорт → рацион → норма → отчёт» |
 | `tests/test_readme.py` | актуальность инструкции в README |
 | `tests/test_docs_report.py` | полноту этого отчёта |
+| `tests/test_public_api.py` | публичный интерфейс пакета и его описание в README |
 
 ## 5. Результаты
 
