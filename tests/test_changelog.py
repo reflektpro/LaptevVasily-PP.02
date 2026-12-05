@@ -35,7 +35,9 @@ def test_changelog_covers_every_day_from_readme() -> None:
 
 def test_changelog_versions_follow_day_numbers() -> None:
     for version, day, _ in _entries():
-        if day >= 4:
+        if day == 31:
+            assert version == "1.0.0"
+        elif day >= 4:
             assert version == f"0.{day}.0", day
 
 
