@@ -29,14 +29,19 @@ def test_report_mentions_student_and_topic() -> None:
     assert "импортом базы данных продуктов из внешнего файла данных" in text
 
 
+def _all_docs() -> str:
+    """Отчёт по теме 1 и описание темы 2 в docs/TOPIC2.md."""
+    return _report() + (_ROOT / "docs" / "TOPIC2.md").read_text(encoding="utf-8")
+
+
 def test_report_describes_every_module() -> None:
-    text = _report()
+    text = _all_docs()
     for path in sorted((_ROOT / "src" / "calorie_calc").glob("*.py")):
         assert f"| `{path.name}` |" in text, path.name
 
 
 def test_report_lists_every_test_file() -> None:
-    text = _report()
+    text = _all_docs()
     for path in sorted((_ROOT / "tests").glob("test_*.py")):
         assert f"| `tests/{path.name}` |" in text, path.name
 

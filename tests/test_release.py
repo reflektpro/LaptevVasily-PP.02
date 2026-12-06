@@ -15,27 +15,25 @@ def _read(*parts: str) -> str:
 
 def test_release_version() -> None:
     assert re.fullmatch(r"\d+\.\d+\.\d+", __version__)
-    assert __version__ == "1.0.0"
+    assert tuple(int(part) for part in __version__.split(".")) >= (1, 0, 0)
 
 
 def test_changelog_has_release_entry() -> None:
     text = _read("CHANGELOG.md")
-    first = re.search(r"^## (\S+) — День (\d+) — (\S+)$", text, re.M)
-    assert first is not None
-    assert first.groups() == ("1.0.0", "31", "2026-12-05")
+    assert re.search(r"^## 1\.0\.0 — День 31 — 2026-12-05$", text, re.M)
     assert "## День 31 — 2026-12-05" in _read("docs", "PROGRESS.md")
 
 
 def test_readme_states_release() -> None:
     text = _read("README.md")
     assert "в разработке" not in text
-    assert f"**Статус:** тема 1 завершена, выпущена версия {__version__} (05.12.2026)." in text
+    assert f"**Статус:** тема 1 завершена, выпущена версия 1.0.0 (05.12.2026)." in text
 
 
 def test_report_states_release() -> None:
     text = _read("docs", "REPORT.md")
     assert "## 6. Выпуск" in text
-    assert f"Версия {__version__}" in text
+    assert "Версия 1.0.0" in text
     assert "Тема 1 завершена" in text
 
 
