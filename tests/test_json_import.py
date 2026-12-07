@@ -53,7 +53,7 @@ def test_object_with_products_key_and_extra_fields(tmp_path):
                 "version": 1,
                 "products": [
                     {"name": " Рис ", "kcal": 344, "protein": 6.7, "fat": 0.7,
-                     "carbs": 78.9, "category": "крупы"},
+                     "carbs": 78.9, "note": "крупа"},
                 ],
             },
             ensure_ascii=False,

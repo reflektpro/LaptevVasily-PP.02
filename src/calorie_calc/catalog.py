@@ -65,8 +65,11 @@ class ProductCatalog:
         protein_per_100g: float,
         fat_per_100g: float,
         carbs_per_100g: float,
+        category: str | None = None,
     ) -> Product:
         """Добавить продукт в конец каталога и вернуть его.
+
+        Категория необязательна: без неё продукт попадает в «прочее».
 
         Идентификатор назначает каталог: следующий после уже выданных,
         в том числе удалённых. Название и пищевая ценность проверяются
@@ -80,6 +83,7 @@ class ProductCatalog:
             protein_per_100g=protein_per_100g,
             fat_per_100g=fat_per_100g,
             carbs_per_100g=carbs_per_100g,
+            category=category,
         )
         self._ensure_unique_name(product.name)
         self._products.append(product)
@@ -94,8 +98,11 @@ class ProductCatalog:
         protein_per_100g: float,
         fat_per_100g: float,
         carbs_per_100g: float,
+        category: str | None = None,
     ) -> Product:
         """Заменить название и пищевую ценность продукта с этим id.
+
+        Если категория не передана, сохраняется прежняя категория продукта.
 
         Идентификатор и положение в каталоге сохраняются. Проверки те же,
         что при добавлении. Своё прежнее название, в том числе в другом
@@ -114,6 +121,7 @@ class ProductCatalog:
             protein_per_100g=protein_per_100g,
             fat_per_100g=fat_per_100g,
             carbs_per_100g=carbs_per_100g,
+            category=self._products[index].category if category is None else category,
         )
         self._ensure_unique_name(updated.name, except_id=product_id)
         self._products[index] = updated

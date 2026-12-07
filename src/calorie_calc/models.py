@@ -4,6 +4,8 @@ import math
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from calorie_calc.categories import DEFAULT_CATEGORY, normalize_category
+
 _NUTRIENT_FIELDS = (
     "kcal_per_100g",
     "protein_per_100g",
@@ -25,7 +27,9 @@ def _non_negative_number(field: str, value: object) -> float:
 class Product:
     """Продукт и его пищевая ценность на 100 граммов.
 
-    Инварианты: название непустое; калорийность и БЖУ не меньше нуля.
+    Инварианты: название непустое; калорийность и БЖУ не меньше нуля;
+    категория — одна из PRODUCT_CATEGORIES (приводится через
+    normalize_category, пустое значение — категория «прочее»).
     """
 
     id: int
@@ -34,6 +38,7 @@ class Product:
     protein_per_100g: float
     fat_per_100g: float
     carbs_per_100g: float
+    category: str = DEFAULT_CATEGORY
 
     def __post_init__(self) -> None:
         if isinstance(self.id, bool) or not isinstance(self.id, int):
@@ -49,6 +54,7 @@ class Product:
                 field,
                 _non_negative_number(field, getattr(self, field)),
             )
+        object.__setattr__(self, "category", normalize_category(self.category))
 
 
 @dataclass(frozen=True)

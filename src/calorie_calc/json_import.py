@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from calorie_calc.categories import normalize_category
 from calorie_calc.models import Product
 
 _REQUIRED_FIELDS = ("name", "kcal", "protein", "fat", "carbs")
@@ -33,7 +34,10 @@ def import_products_json(
     Файл содержит список объектов либо объект с ключом "products",
     значение которого — такой список. Обязательные поля объекта:
     name (непустая строка), kcal, protein, fat, carbs (числа ≥ 0,
-    пищевая ценность на 100 г). Лишние поля игнорируются.
+    пищевая ценность на 100 г). Необязательное поле category —
+    категория из PRODUCT_CATEGORIES; если его нет или оно пустое,
+    продукт попадает в категорию «прочее», элемент с неизвестной
+    категорией пропускается. Лишние поля игнорируются.
     Метка BOM в начале файла пропускается. Пустой файл даёт пустой
     список. Файл не в UTF-8, некорректный JSON или неверная структура
     дают ошибку с номером 0 и пустой список.
@@ -88,6 +92,7 @@ def import_products_json(
                 protein_per_100g=float(values["protein"]),
                 fat_per_100g=float(values["fat"]),
                 carbs_per_100g=float(values["carbs"]),
+                category=str(values["category"]),
             )
         )
         next_id += 1
@@ -135,6 +140,11 @@ def _parse_item(
             )
         else:
             parsed[field] = float(value)
+
+    try:
+        parsed["category"] = normalize_category(item.get("category"))
+    except ValueError as exc:
+        item_errors.append(JsonItemError(number, f"поле category: {exc}"))
 
     if item_errors:
         return None, item_errors

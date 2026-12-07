@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from calorie_calc.categories import normalize_category
 from calorie_calc.models import Product
 
 _REQUIRED_FIELDS = ("name", "kcal", "protein", "fat", "carbs")
@@ -30,6 +31,10 @@ def import_products(
     """Прочитать UTF-8 CSV и вернуть список продуктов.
 
     Ожидаемые столбцы: name, kcal, protein, fat, carbs.
+    Необязательный столбец category — категория продукта из
+    PRODUCT_CATEGORIES (без учёта регистра и лишних пробелов); пустое
+    значение или отсутствие столбца дают категорию «прочее», строка
+    с неизвестной категорией пропускается.
     Метка BOM в начале файла (UTF-8 с BOM, как сохраняет Excel)
     пропускается, пробелы вокруг названий столбцов отбрасываются.
     Разделитель определяется по заголовку: запятая или точка
@@ -159,6 +164,11 @@ def _parse_row(
         elif number is not None:
             parsed[field] = number
 
+    try:
+        parsed["category"] = normalize_category(_cell(row, "category"))
+    except ValueError as exc:
+        row_errors.append(CsvRowError(line, f"поле category: {exc}"))
+
     if row_errors:
         return None, row_errors
     return parsed, []
@@ -172,4 +182,5 @@ def _to_product(product_id: int, values: dict[str, str | float]) -> Product:
         protein_per_100g=float(values["protein"]),
         fat_per_100g=float(values["fat"]),
         carbs_per_100g=float(values["carbs"]),
+        category=str(values["category"]),
     )

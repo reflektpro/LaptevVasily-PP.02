@@ -36,15 +36,15 @@ def _values(products):
 
 
 def test_export_fields_match_import_columns():
-    assert EXPORT_FIELDS == ("name", "kcal", "protein", "fat", "carbs")
+    assert EXPORT_FIELDS == ("name", "kcal", "protein", "fat", "carbs", "category")
 
 
 def test_csv_header_and_integer_format(tmp_path):
     path = export_products_csv(_products(), tmp_path / "out.csv")
     assert path == tmp_path / "out.csv"
     lines = path.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "name,kcal,protein,fat,carbs"
-    assert lines[1] == "Яблоко,52,0.3,0.2,14"
+    assert lines[0] == "name,kcal,protein,fat,carbs,category"
+    assert lines[1] == "Яблоко,52,0.3,0.2,14,прочее"
 
 
 def test_csv_round_trip_with_quotes_and_comma(tmp_path):
@@ -64,6 +64,7 @@ def test_json_structure_and_cyrillic(tmp_path):
     assert list(data) == ["products"]
     assert data["products"][0] == {
         "name": "Яблоко", "kcal": 52, "protein": 0.3, "fat": 0.2, "carbs": 14,
+        "category": "прочее",
     }
 
 
@@ -77,7 +78,7 @@ def test_json_round_trip(tmp_path):
 def test_empty_list_exports_and_imports_empty(tmp_path):
     csv_path = export_products_csv([], tmp_path / "empty.csv")
     json_path = export_products_json([], tmp_path / "empty.json")
-    assert csv_path.read_text(encoding="utf-8").strip() == "name,kcal,protein,fat,carbs"
+    assert csv_path.read_text(encoding="utf-8").strip() == "name,kcal,protein,fat,carbs,category"
     assert json.loads(json_path.read_text(encoding="utf-8")) == {"products": []}
     assert import_products(csv_path) == []
     assert import_products_json(json_path) == []

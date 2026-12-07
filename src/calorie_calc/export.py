@@ -6,8 +6,9 @@ from pathlib import Path
 
 from calorie_calc.models import Product
 
-# Те же столбцы и ключи, что ожидают import_products и import_products_json.
-EXPORT_FIELDS = ("name", "kcal", "protein", "fat", "carbs")
+# Те же столбцы и ключи, что читают import_products и import_products_json;
+# category при импорте необязательна, при экспорте записывается всегда.
+EXPORT_FIELDS = ("name", "kcal", "protein", "fat", "carbs", "category")
 
 
 def _number(value: float) -> int | float:
@@ -28,6 +29,7 @@ def _rows(products) -> list[dict[str, object]]:
                 "protein": _number(product.protein_per_100g),
                 "fat": _number(product.fat_per_100g),
                 "carbs": _number(product.carbs_per_100g),
+                "category": product.category,
             }
         )
     return rows
@@ -36,7 +38,7 @@ def _rows(products) -> list[dict[str, object]]:
 def export_products_csv(products, path: str | Path) -> Path:
     """Сохранить продукты в CSV (UTF-8, разделитель «,», точка в числах).
 
-    Столбцы name, kcal, protein, fat, carbs — файл снова читается
+    Столбцы name, kcal, protein, fat, carbs, category — файл снова читается
     через import_products. Идентификаторы не сохраняются: при импорте
     они назначаются заново по порядку строк.
     """
