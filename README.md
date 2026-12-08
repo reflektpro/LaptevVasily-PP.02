@@ -83,6 +83,7 @@ print(total_nutrients([MealEntry(oats, 50, "завтрак")]))
 | `PRODUCT_CATEGORIES` | категории продуктов справочной базы (тема 2) |
 | `DEFAULT_CATEGORY` | категория по умолчанию: «прочее» |
 | `normalize_category` | каноническое название категории без учёта регистра, пробелов и «ё» |
+| `count_by_category` | число продуктов в каждой категории справочника |
 | `__version__` | версия пакета |
 
 ### Форматы файлов базы продуктов
@@ -91,6 +92,8 @@ print(total_nutrients([MealEntry(oats, 50, "завтрак")]))
 
 - **CSV** (UTF-8, допускается BOM): заголовок `name,kcal,protein,fat,carbs,category`, столбец `category` необязателен. Разделитель «,» или «;»; при «;» можно писать десятичную запятую. Некорректные строки пропускаются, номер строки и причина выводятся списком.
 - **JSON** (UTF-8): список объектов или объект с ключом `products`; у каждого объекта поля `name`, `kcal`, `protein`, `fat`, `carbs` и необязательное `category`. Пример — `data/products.json`.
+
+Расширенная справочная база темы 2 с категориями — `data/reference.csv` и `data/reference.json` (110 продуктов во всех 13 категориях, включая 26 продуктов базы темы 1 с теми же значениями).
 
 Формат выбирается по расширению файла (`.csv` или `.json`, регистр не важен).
 
@@ -170,5 +173,6 @@ PYTHONPATH=src pytest
 - День 31 — выпуск версии 1.0.0 и завершение темы 1: статус в README, раздел «Выпуск» в итоговом отчёте, запись в журнале изменений; тесты `tests/test_release.py` проверяют версию, выполняют пример кода из README и сверяют числа из «Примера работы» с расчётом. Версия 1.0.0.
 - День 32 — начало темы 2: план работ по дням в `docs/TOPIC2.md`, справочник категорий продуктов (`PRODUCT_CATEGORIES`, `DEFAULT_CATEGORY`, `normalize_category` в `categories.py`); тесты `tests/test_categories.py` и `tests/test_topic2_plan.py`. Версия 1.1.0.
 - День 33 — категория продукта: поле `Product.category` (по умолчанию «прочее»), необязательный столбец `category` в CSV и поле в JSON при импорте, запись категории при экспорте (`EXPORT_FIELDS`), категория в `ProductCatalog.add_product` и `update_product`; тесты `tests/test_product_category.py`. Версия 1.2.0.
+- День 34 — расширенная справочная база продуктов с категориями: `data/reference.csv` и `data/reference.json` (110 продуктов, все 13 категорий), подсчёт продуктов по категориям `count_by_category`; тесты `tests/test_reference_data.py`. Версия 1.3.0.
 
 Запуск меню: `PYTHONPATH=src python3 -m calorie_calc`.

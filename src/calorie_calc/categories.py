@@ -45,3 +45,18 @@ def normalize_category(value: object) -> str:
         return _BY_KEY[key]
     except KeyError:
         raise ValueError(f"неизвестная категория: {value.strip()}") from None
+
+
+def count_by_category(products) -> dict[str, int]:
+    """Посчитать продукты по категориям.
+
+    Принимает любые объекты с атрибутом category (например, Product).
+    Возвращает словарь со всеми категориями PRODUCT_CATEGORIES в их
+    порядке, в том числе с нулём для пустых категорий. Категория
+    каждого продукта приводится через normalize_category, поэтому
+    неизвестная категория даёт ValueError.
+    """
+    counts = dict.fromkeys(PRODUCT_CATEGORIES, 0)
+    for product in products:
+        counts[normalize_category(product.category)] += 1
+    return counts
