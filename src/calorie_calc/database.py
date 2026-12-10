@@ -1,9 +1,10 @@
-"""Схема справочной базы продуктов в SQLite (тема 2)."""
+"""Справочная база продуктов в SQLite (тема 2): схема, запись и чтение."""
 
 import sqlite3
 from pathlib import Path
 
-from calorie_calc.categories import PRODUCT_CATEGORIES
+from calorie_calc.categories import PRODUCT_CATEGORIES, normalize_category
+from calorie_calc.models import Product
 
 SCHEMA_VERSION = 1
 
@@ -80,3 +81,125 @@ def list_categories(connection: sqlite3.Connection) -> tuple[str, ...]:
     """Вернуть названия категорий из базы в порядке их id."""
     rows = connection.execute("SELECT name FROM categories ORDER BY id")
     return tuple(row[0] for row in rows)
+
+
+_PRODUCT_COLUMNS = (
+    "p.id, p.name, c.name AS category, p.kcal, p.protein, p.fat, p.carbs"
+)
+_PRODUCT_FROM = " FROM products AS p JOIN categories AS c ON c.id = p.category_id"
+
+
+def _category_id(connection: sqlite3.Connection, category: str) -> int:
+    """Вернуть id категории из таблицы categories или ValueError."""
+    row = connection.execute(
+        "SELECT id FROM categories WHERE name = ?", (category,)
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"категории нет в базе: {category}")
+    return row[0]
+
+
+def _row_to_product(row: sqlite3.Row) -> Product:
+    """Собрать Product из строки запроса к таблице products."""
+    return Product(
+        id=row["id"],
+        name=row["name"],
+        kcal_per_100g=row["kcal"],
+        protein_per_100g=row["protein"],
+        fat_per_100g=row["fat"],
+        carbs_per_100g=row["carbs"],
+        category=row["category"],
+    )
+
+
+def _insert_row(connection: sqlite3.Connection, product: Product) -> None:
+    """Вставить продукт без отдельной транзакции; ошибки — ValueError."""
+    if not isinstance(product, Product):
+        raise TypeError("ожидается объект Product")
+    category_id = _category_id(connection, product.category)
+    try:
+        connection.execute(
+            "INSERT INTO products"
+            " (id, name, name_key, category_id, kcal, protein, fat, carbs)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                product.id,
+                product.name,
+                name_key(product.name),
+                category_id,
+                product.kcal_per_100g,
+                product.protein_per_100g,
+                product.fat_per_100g,
+                product.carbs_per_100g,
+            ),
+        )
+    except sqlite3.IntegrityError as error:
+        message = str(error)
+        if "name_key" in message:
+            raise ValueError(f"продукт уже есть в базе: {product.name}") from error
+        if "products.id" in message:
+            raise ValueError(f"id {product.id} уже занят в базе") from error
+        raise ValueError(f"продукт не записан: {product.name}: {message}") from error
+
+
+def insert_product(connection: sqlite3.Connection, product: Product) -> int:
+    """Записать продукт в таблицу products и вернуть его id.
+
+    Сохраняются id, название, категория (ссылка на categories) и КБЖУ
+    на 100 г. Повтор названия без учёта регистра и лишних пробелов или
+    занятый id дают ValueError, база при этом не меняется.
+    """
+    with connection:
+        _insert_row(connection, product)
+    return product.id
+
+
+def insert_products(connection: sqlite3.Connection, products) -> int:
+    """Записать несколько продуктов одной транзакцией и вернуть их число.
+
+    Запись «всё или ничего»: если хотя бы один продукт отклонён (повтор
+    названия, занятый id), ни один продукт из набора не сохраняется и
+    выбрасывается ValueError с причиной.
+    """
+    count = 0
+    with connection:
+        for product in products:
+            _insert_row(connection, product)
+            count += 1
+    return count
+
+
+def get_product(connection: sqlite3.Connection, name: str) -> Product | None:
+    """Найти продукт в базе по названию или вернуть None.
+
+    Название сравнивается по ключу name_key: регистр и лишние пробелы
+    не важны. Результат — объект Product с категорией.
+    """
+    row = connection.execute(
+        "SELECT " + _PRODUCT_COLUMNS + _PRODUCT_FROM + " WHERE p.name_key = ?",
+        (name_key(name),),
+    ).fetchone()
+    return None if row is None else _row_to_product(row)
+
+
+def list_products(
+    connection: sqlite3.Connection, category: str | None = None
+) -> list[Product]:
+    """Вернуть продукты из базы в порядке id.
+
+    Если указана категория, она приводится через normalize_category
+    и возвращаются только продукты этой категории; неизвестная категория
+    даёт ValueError.
+    """
+    sql = "SELECT " + _PRODUCT_COLUMNS + _PRODUCT_FROM
+    params: tuple = ()
+    if category is not None:
+        sql += " WHERE c.name = ?"
+        params = (normalize_category(category),)
+    rows = connection.execute(sql + " ORDER BY p.id", params)
+    return [_row_to_product(row) for row in rows]
+
+
+def count_products(connection: sqlite3.Connection) -> int:
+    """Вернуть число продуктов в таблице products."""
+    return connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]

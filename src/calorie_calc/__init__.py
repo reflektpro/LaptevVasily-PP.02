@@ -10,8 +10,13 @@ from calorie_calc.categories import (
 from calorie_calc.database import (
     SCHEMA_VERSION,
     connect_database,
+    count_products,
     create_schema,
+    get_product,
+    insert_product,
+    insert_products,
     list_categories,
+    list_products,
     name_key,
 )
 from calorie_calc.diary import MEAL_TYPES, MealEntry, total_nutrients
@@ -28,7 +33,7 @@ from calorie_calc.models import PortionNutrients, Product, calculate_portion
 from calorie_calc.report import export_report_csv, export_report_text
 from calorie_calc.norm import ACTIVITY_LEVELS, compare_with_norm, daily_norm
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 __all__ = [
     "ACTIVITY_LEVELS",
@@ -47,6 +52,7 @@ __all__ = [
     "calculate_portion",
     "compare_with_norm",
     "connect_database",
+    "count_products",
     "count_by_category",
     "create_schema",
     "daily_norm",
@@ -54,9 +60,13 @@ __all__ = [
     "export_products_json",
     "export_report_csv",
     "export_report_text",
+    "get_product",
     "import_products",
     "import_products_json",
+    "insert_product",
+    "insert_products",
     "list_categories",
+    "list_products",
     "load_products",
     "name_key",
     "normalize_category",
