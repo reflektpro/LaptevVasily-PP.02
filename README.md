@@ -94,6 +94,8 @@ print(total_nutrients([MealEntry(oats, 50, "завтрак")]))
 | `get_product` | найти продукт в SQLite по названию без учёта регистра |
 | `list_products` | продукты из SQLite в порядке id, при необходимости одной категории |
 | `count_products` | число продуктов в справочной базе SQLite |
+| `import_to_database` | импортировать CSV или JSON в справочную базу SQLite одной транзакцией |
+| `export_database` | экспортировать продукты из SQLite в CSV или JSON (все или одной категории) |
 | `__version__` | версия пакета |
 
 ### Форматы файлов базы продуктов
@@ -107,7 +109,7 @@ print(total_nutrients([MealEntry(oats, 50, "завтрак")]))
 
 Формат выбирается по расширению файла (`.csv` или `.json`, регистр не важен).
 
-Справочник хранится в SQLite (модуль `database.py`, с дня 35): таблица `categories` (13 категорий) и таблица `products` (название уникально без учёта регистра и лишних пробелов через ключ `name_key`, ссылка на категорию, КБЖУ на 100 г не меньше нуля). Схема описана в `docs/TOPIC2.md`. С дня 36 продукты записываются в базу (`insert_product`, `insert_products`) и читаются из неё (`get_product`, `list_products`, `count_products`) как объекты `Product` с категорией.
+Справочник хранится в SQLite (модуль `database.py`, с дня 35): таблица `categories` (13 категорий) и таблица `products` (название уникально без учёта регистра и лишних пробелов через ключ `name_key`, ссылка на категорию, КБЖУ на 100 г не меньше нуля). Схема описана в `docs/TOPIC2.md`. С дня 36 продукты записываются в базу (`insert_product`, `insert_products`) и читаются из неё (`get_product`, `list_products`, `count_products`) как объекты `Product` с категорией. С дня 37 файл CSV или JSON импортируется прямо в базу (`import_to_database`, дополнение или полная замена справочника), а база экспортируется обратно в CSV или JSON (`export_database`).
 
 ### Пункты меню
 
@@ -188,5 +190,6 @@ PYTHONPATH=src pytest
 - День 34 — расширенная справочная база продуктов с категориями: `data/reference.csv` и `data/reference.json` (110 продуктов, все 13 категорий), подсчёт продуктов по категориям `count_by_category`; тесты `tests/test_reference_data.py`. Версия 1.3.0.
 - День 35 — схема справочника в SQLite (`database.py`): таблицы `categories` и `products` с ограничениями (уникальное название без учёта регистра, внешний ключ на категорию, неотрицательные КБЖУ), заполнение категорий, версия схемы `SCHEMA_VERSION`, функции `connect_database`, `create_schema`, `list_categories`, `name_key`; тесты `tests/test_database_schema.py`. Версия 1.4.0.
 - День 36 — запись и чтение продуктов в SQLite: `insert_product` и `insert_products` (одна транзакция, «всё или ничего»; повтор названия или занятый id — `ValueError`), `get_product` по названию без учёта регистра, `list_products` с фильтром по категории, `count_products`; тесты `tests/test_database_products.py`. Версия 1.5.0.
+- День 37 — импорт CSV и JSON в SQLite и экспорт из неё: `import_to_database` (формат по расширению, дополнение справочника с продолжением нумерации id или замена `replace_all=True`, одна транзакция) и `export_database` (все продукты или одной категории, формат по расширению); круговой импорт-экспорт `data/reference.csv` и `data/reference.json` без потерь; тесты `tests/test_database_io.py`. Версия 1.6.0.
 
 Запуск меню: `PYTHONPATH=src python3 -m calorie_calc`.

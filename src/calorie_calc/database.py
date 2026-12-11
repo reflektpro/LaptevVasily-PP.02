@@ -1,9 +1,12 @@
-"""Справочная база продуктов в SQLite (тема 2): схема, запись и чтение."""
+"""Справочная база продуктов в SQLite (тема 2): схема, запись, чтение, импорт и экспорт."""
 
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 
 from calorie_calc.categories import PRODUCT_CATEGORIES, normalize_category
+from calorie_calc.export import save_products
+from calorie_calc.loader import load_products
 from calorie_calc.models import Product
 
 SCHEMA_VERSION = 1
@@ -203,3 +206,50 @@ def list_products(
 def count_products(connection: sqlite3.Connection) -> int:
     """Вернуть число продуктов в таблице products."""
     return connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+
+
+def import_to_database(
+    connection: sqlite3.Connection,
+    path: str | Path,
+    errors: list | None = None,
+    replace_all: bool = False,
+) -> int:
+    """Импортировать продукты из CSV или JSON в справочную базу SQLite.
+
+    Файл читается через load_products (формат по расширению, ошибки
+    строк или элементов дописываются в errors). Продукты получают id
+    по порядку после наибольшего id в базе, поэтому импорт дополняет
+    справочник. С replace_all=True прежние продукты удаляются и id
+    начинаются с 1. Запись идёт одной транзакцией: если продукт
+    отклонён (например, название уже есть в базе), база остаётся
+    прежней и выбрасывается ValueError. Возвращает число записанных
+    продуктов.
+    """
+    products = load_products(path, errors)
+    with connection:
+        if replace_all:
+            connection.execute("DELETE FROM products")
+            start = 1
+        else:
+            start = connection.execute(
+                "SELECT COALESCE(MAX(id), 0) + 1 FROM products"
+            ).fetchone()[0]
+        for offset, product in enumerate(products):
+            _insert_row(connection, replace(product, id=start + offset))
+    return len(products)
+
+
+def export_database(
+    connection: sqlite3.Connection,
+    path: str | Path,
+    category: str | None = None,
+) -> Path:
+    """Экспортировать продукты из SQLite в CSV или JSON по расширению.
+
+    Продукты берутся через list_products в порядке id, с параметром
+    category — только одной категории. Файл записывается через
+    save_products в тех же форматах, что читает импорт, поэтому
+    повторный импорт восстанавливает справочник. Неподдерживаемое
+    расширение даёт ValueError, файл не создаётся.
+    """
+    return save_products(list_products(connection, category), path)
