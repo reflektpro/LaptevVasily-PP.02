@@ -1,5 +1,6 @@
-"""Справочная база продуктов в SQLite (тема 2): схема, запись, чтение, импорт и экспорт."""
+"""Справочная база продуктов в SQLite (тема 2): схема, запись, чтение, поиск, импорт и экспорт."""
 
+import math
 import sqlite3
 from dataclasses import replace
 from pathlib import Path
@@ -199,6 +200,63 @@ def list_products(
     if category is not None:
         sql += " WHERE c.name = ?"
         params = (normalize_category(category),)
+    rows = connection.execute(sql + " ORDER BY p.id", params)
+    return [_row_to_product(row) for row in rows]
+
+
+def _kcal_bound(value, label: str) -> float | None:
+    """Проверить границу калорийности для search_products."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TypeError(f"{label}: ожидается число")
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{label}: ожидается конечное число не меньше нуля")
+    return float(value)
+
+
+def search_products(
+    connection: sqlite3.Connection,
+    query: str | None = None,
+    category: str | None = None,
+    min_kcal: float | None = None,
+    max_kcal: float | None = None,
+) -> list[Product]:
+    """Найти продукты в справочной базе по условиям, в порядке id.
+
+    query — часть названия: сравнивается по ключу name_key, поэтому
+    регистр и лишние пробелы не важны (работает и для кириллицы);
+    пустая строка или None — без отбора по названию. category
+    приводится через normalize_category (неизвестная — ValueError).
+    min_kcal и max_kcal — границы калорийности на 100 г включительно;
+    граница должна быть конечным числом не меньше нуля, min_kcal больше
+    max_kcal — ValueError. Условия объединяются через «и».
+    """
+    low = _kcal_bound(min_kcal, "min_kcal")
+    high = _kcal_bound(max_kcal, "max_kcal")
+    if low is not None and high is not None and low > high:
+        raise ValueError("min_kcal больше max_kcal")
+    conditions: list[str] = []
+    params: list = []
+    if query is not None:
+        if not isinstance(query, str):
+            raise TypeError("query: ожидается строка")
+        key = name_key(query)
+        if key:
+            conditions.append("instr(p.name_key, ?) > 0")
+            params.append(key)
+    if category is not None:
+        conditions.append("c.name = ?")
+        params.append(normalize_category(category))
+    if low is not None:
+        conditions.append("p.kcal >= ?")
+        params.append(low)
+    if high is not None:
+        conditions.append("p.kcal <= ?")
+        params.append(high)
+    sql = "SELECT " + _PRODUCT_COLUMNS + _PRODUCT_FROM
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
     rows = connection.execute(sql + " ORDER BY p.id", params)
     return [_row_to_product(row) for row in rows]
 
