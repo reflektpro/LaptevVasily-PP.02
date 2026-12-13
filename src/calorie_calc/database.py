@@ -1,4 +1,4 @@
-"""Справочная база продуктов в SQLite (тема 2): схема, запись, чтение, поиск, импорт и экспорт."""
+"""Справочная база продуктов в SQLite (тема 2): схема, запись, чтение, поиск, импорт, экспорт и проверка целостности."""
 
 import math
 import sqlite3
@@ -264,6 +264,98 @@ def search_products(
 def count_products(connection: sqlite3.Connection) -> int:
     """Вернуть число продуктов в таблице products."""
     return connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+
+
+ENERGY_TOLERANCE_KCAL = 15.0
+ENERGY_TOLERANCE_SHARE = 0.12
+
+
+def check_product(product: Product) -> list[str]:
+    """Проверить пищевую ценность продукта на правдоподобие.
+
+    Возвращает список найденных проблем (пустой — продукт в порядке):
+    сумма белков, жиров и углеводов больше 100 г на 100 г продукта;
+    калорийность расходится с оценкой по БЖУ (4/9/4 ккал на грамм)
+    больше чем на max(15 ккал, 12 % калорийности).
+    """
+    if not isinstance(product, Product):
+        raise TypeError("ожидается объект Product")
+    problems: list[str] = []
+    macros = product.protein_per_100g + product.fat_per_100g + product.carbs_per_100g
+    if macros > 100:
+        problems.append(f"сумма БЖУ {macros:g} г больше 100 г на 100 г продукта")
+    estimate = (
+        4 * product.protein_per_100g
+        + 9 * product.fat_per_100g
+        + 4 * product.carbs_per_100g
+    )
+    tolerance = max(ENERGY_TOLERANCE_KCAL, ENERGY_TOLERANCE_SHARE * product.kcal_per_100g)
+    if abs(product.kcal_per_100g - estimate) > tolerance:
+        problems.append(
+            f"калорийность {product.kcal_per_100g:g} ккал не согласуется с БЖУ"
+            f" (оценка {estimate:g} ккал)"
+        )
+    return problems
+
+
+def check_database(connection: sqlite3.Connection) -> list[str]:
+    """Проверить целостность справочной базы SQLite.
+
+    Возвращает список найденных проблем, пустой список — база в порядке.
+    Проверяются: целостность файла (PRAGMA integrity_check), версия схемы,
+    состав и порядок категорий (как в PRODUCT_CATEGORIES), внешние ключи
+    (PRAGMA foreign_key_check), а у каждого продукта — название без
+    лишних пробелов по краям, ключ name_key, совпадающий с name_key(name),
+    отсутствие повторов названий, конечные неотрицательные КБЖУ и
+    правдоподобие значений через check_product. База не меняется.
+    """
+    problems: list[str] = []
+    for (result,) in connection.execute("PRAGMA integrity_check").fetchall():
+        if result != "ok":
+            problems.append(f"целостность файла базы: {result}")
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version != SCHEMA_VERSION:
+        problems.append(f"версия схемы {version}, ожидается {SCHEMA_VERSION}")
+    rows = connection.execute("SELECT id, name FROM categories ORDER BY id").fetchall()
+    actual = [(row[0], row[1]) for row in rows]
+    expected = list(enumerate(PRODUCT_CATEGORIES, start=1))
+    if actual != expected:
+        problems.append("категории в базе не совпадают с PRODUCT_CATEGORIES")
+    for row in connection.execute("PRAGMA foreign_key_check(products)").fetchall():
+        problems.append(f"продукт id {row[1]}: ссылка на несуществующую категорию")
+    seen: dict[str, int] = {}
+    products = connection.execute(
+        "SELECT p.id, p.name, p.name_key, c.name AS category,"
+        " p.kcal, p.protein, p.fat, p.carbs"
+        " FROM products AS p LEFT JOIN categories AS c ON c.id = p.category_id"
+        " ORDER BY p.id"
+    ).fetchall()
+    for row in products:
+        label = f"продукт id {row[0]} «{row[1]}»"
+        name = row[1]
+        if not isinstance(name, str) or not name.strip():
+            problems.append(f"{label}: пустое название")
+            continue
+        if name != name.strip():
+            problems.append(f"{label}: лишние пробелы по краям названия")
+        key = name_key(name)
+        if row[2] != key:
+            problems.append(f"{label}: ключ name_key не совпадает с названием")
+        if key in seen:
+            problems.append(f"{label}: название повторяет продукт id {seen[key]}")
+        else:
+            seen[key] = row[0]
+        values = [row[4], row[5], row[6], row[7]]
+        if not all(
+            isinstance(v, (int, float)) and math.isfinite(v) and v >= 0 for v in values
+        ):
+            problems.append(f"{label}: КБЖУ должны быть конечными числами не меньше нуля")
+            continue
+        if row[3] not in PRODUCT_CATEGORIES:
+            continue
+        product = Product(row[0], name, *values, category=row[3])
+        problems.extend(f"{label}: {problem}" for problem in check_product(product))
+    return problems
 
 
 def import_to_database(

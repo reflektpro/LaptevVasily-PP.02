@@ -8,7 +8,11 @@ from calorie_calc.categories import (
     normalize_category,
 )
 from calorie_calc.database import (
+    ENERGY_TOLERANCE_KCAL,
+    ENERGY_TOLERANCE_SHARE,
     SCHEMA_VERSION,
+    check_database,
+    check_product,
     connect_database,
     count_products,
     create_schema,
@@ -36,11 +40,13 @@ from calorie_calc.models import PortionNutrients, Product, calculate_portion
 from calorie_calc.report import export_report_csv, export_report_text
 from calorie_calc.norm import ACTIVITY_LEVELS, compare_with_norm, daily_norm
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 
 __all__ = [
     "ACTIVITY_LEVELS",
     "DEFAULT_CATEGORY",
+    "ENERGY_TOLERANCE_KCAL",
+    "ENERGY_TOLERANCE_SHARE",
     "EXPORT_FIELDS",
     "MEAL_TYPES",
     "PRODUCT_CATEGORIES",
@@ -53,6 +59,8 @@ __all__ = [
     "Product",
     "ProductCatalog",
     "calculate_portion",
+    "check_database",
+    "check_product",
     "compare_with_norm",
     "connect_database",
     "count_products",
