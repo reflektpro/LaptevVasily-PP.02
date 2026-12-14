@@ -53,7 +53,9 @@
 | `tests/test_database_io.py` | импорт CSV и JSON в SQLite и экспорт из неё: круговой обмен, дополнение и замену, откат при повторе, ошибки строк, экспорт категории |
 | `tests/test_database_search.py` | поиск в SQLite: по части названия без учёта регистра, категории, диапазону калорийности, сочетание условий, проверку границ |
 | `tests/test_database_check.py` | проверку целостности SQLite: чистую базу, ключ и повтор названия, КБЖУ, внешние ключи, категории, версию схемы, правдоподобие КБЖУ |
-| `database.py` | справочная база в SQLite: схема (`SCHEMA_SQL`, `SCHEMA_VERSION`, `connect_database`, `create_schema`, `list_categories`, `name_key`), запись и чтение продуктов (`insert_product`, `insert_products`, `get_product`, `list_products`, `count_products`), импорт и экспорт файлов (`import_to_database`, `export_database`), поиск (`search_products`), проверка целостности (`check_database`, `check_product`, `ENERGY_TOLERANCE_KCAL`, `ENERGY_TOLERANCE_SHARE`) |
+| `database.py` | справочная база в SQLite: схема (`SCHEMA_SQL`, `SCHEMA_VERSION`, `connect_database`, `create_schema`, `list_categories`, `name_key`), запись и чтение продуктов (`insert_product`, `insert_products`, `get_product`, `list_products`, `count_products`), импорт и экспорт файлов (`import_to_database`, `export_database`), поиск (`search_products`), проверка целостности (`check_database`, `check_product`, `ENERGY_TOLERANCE_KCAL`, `ENERGY_TOLERANCE_SHARE`), замена продуктов (`replace_products`) |
+| `catalog.py` | связь каталога `ProductCatalog` со справочником: `from_database`, `save_to_database`, `find_by_category` |
+| `tests/test_catalog_database.py` | интеграцию справочника SQLite с `ProductCatalog` и калькулятором |
 
 Категории: крупы и злаки, хлеб и выпечка, овощи, фрукты и ягоды, мясо и птица, рыба и морепродукты, яйца, молочные продукты, орехи и семена, масла и жиры, напитки, сладости, прочее. Название категории сравнивается без учёта регистра и лишних пробелов, «ё» и «е» не различаются; пустое значение означает категорию «прочее», неизвестная категория отклоняется.
 
@@ -105,6 +107,16 @@
 
 Каждая проблема продукта записывается с его id и названием. Расширенная база `data/reference.csv`, импортированная в SQLite, проходит проверку без замечаний. Интеграция справочника с `ProductCatalog` и калькулятором — день 40.
 
+### Интеграция с каталогом и калькулятором
+
+С дня 40 калькулятор работает с продуктами из справочной базы SQLite через класс `ProductCatalog`:
+
+1. `ProductCatalog.from_database(connection)` создаёт каталог из всех продуктов базы в порядке id (через `list_products`), с их id, категориями и КБЖУ; новые продукты каталога получают id после наибольшего id в базе.
+2. `ProductCatalog.save_to_database(connection)` записывает продукты каталога в базу вместо прежних через функцию `replace_products`: одна транзакция, «всё или ничего»; если база отклонила продукт, она остаётся прежней и выбрасывается `ValueError`. После записи `from_database` восстанавливает тот же каталог.
+3. `ProductCatalog.find_by_category(category)` возвращает продукты каталога одной категории; категория приводится через `normalize_category`, неизвестная даёт `ValueError`.
+
+Поиск по названию, добавление, изменение и удаление продуктов, расчёт порции, записи рациона `MealEntry` и итог `total_nutrients` работают с каталогом из базы так же, как с каталогом из файла: для всех 26 продуктов базы темы 1 КБЖУ порции совпадает. Пункты меню справочника — день 41.
+
 ## 4. Тесты темы 2
 
 | Файл тестов | Что проверяет |
@@ -118,3 +130,4 @@
 | `tests/test_database_io.py` | импорт CSV и JSON в SQLite и экспорт из неё: круговой обмен, дополнение и замену, откат при повторе, ошибки строк, экспорт категории |
 | `tests/test_database_search.py` | поиск в SQLite: по части названия без учёта регистра, категории, диапазону калорийности, сочетание условий, проверку границ |
 | `tests/test_database_check.py` | проверку целостности справочника в SQLite и правдоподобия КБЖУ продукта |
+| `tests/test_catalog_database.py` | интеграцию справочника SQLite с `ProductCatalog` и калькулятором: каталог из базы, запись в базу, отбор по категории, расчёт порций и рациона |

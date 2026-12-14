@@ -24,6 +24,7 @@ from calorie_calc.database import (
     list_categories,
     list_products,
     name_key,
+    replace_products,
     search_products,
 )
 from calorie_calc.diary import MEAL_TYPES, MealEntry, total_nutrients
@@ -40,7 +41,7 @@ from calorie_calc.models import PortionNutrients, Product, calculate_portion
 from calorie_calc.report import export_report_csv, export_report_text
 from calorie_calc.norm import ACTIVITY_LEVELS, compare_with_norm, daily_norm
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 
 __all__ = [
     "ACTIVITY_LEVELS",
@@ -83,6 +84,7 @@ __all__ = [
     "load_products",
     "name_key",
     "normalize_category",
+    "replace_products",
     "save_products",
     "search_products",
     "total_nutrients",

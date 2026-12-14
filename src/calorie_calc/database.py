@@ -358,6 +358,23 @@ def check_database(connection: sqlite3.Connection) -> list[str]:
     return problems
 
 
+def replace_products(connection: sqlite3.Connection, products) -> int:
+    """Заменить все продукты справочника набором products и вернуть их число.
+
+    Прежние продукты удаляются, новые записываются со своими id, названиями,
+    категориями и КБЖУ. Всё выполняется одной транзакцией: если хотя бы
+    один продукт отклонён (повтор названия, занятый id), база остаётся
+    прежней и выбрасывается ValueError. Категории не меняются.
+    """
+    count = 0
+    with connection:
+        connection.execute("DELETE FROM products")
+        for product in products:
+            _insert_row(connection, product)
+            count += 1
+    return count
+
+
 def import_to_database(
     connection: sqlite3.Connection,
     path: str | Path,

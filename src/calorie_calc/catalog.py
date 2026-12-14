@@ -1,8 +1,12 @@
-"""Каталог продуктов: загрузка и сохранение в CSV или JSON, поиск, изменение списка и расчёт порции."""
+"""Каталог продуктов: загрузка и сохранение в CSV, JSON или справочной базе SQLite, поиск, изменение списка и расчёт порции."""
 
+import sqlite3
 from pathlib import Path
 
+from calorie_calc.categories import normalize_category
+
 from calorie_calc.csv_import import CsvRowError
+from calorie_calc.database import list_products, replace_products
 from calorie_calc.export import save_products
 from calorie_calc.json_import import JsonItemError
 from calorie_calc.loader import load_products
@@ -30,6 +34,11 @@ class ProductCatalog:
     уникально без учёта регистра. Для продукта из каталога считается
     КБЖУ порции заданной массы. Каталог можно сохранить в CSV или JSON
     методом save.
+
+    Каталог связан со справочной базой SQLite: from_database создаёт
+    каталог из продуктов базы, save_to_database записывает продукты
+    каталога обратно в базу. Продукты одной категории возвращает
+    find_by_category.
     """
 
     def __init__(
@@ -42,6 +51,40 @@ class ProductCatalog:
         self._next_id = (
             max((product.id for product in self._products), default=0) + 1
         )
+
+    @classmethod
+    def from_database(cls, connection: sqlite3.Connection) -> "ProductCatalog":
+        """Создать каталог из всех продуктов справочной базы SQLite.
+
+        Продукты читаются через list_products в порядке id, с их id,
+        категориями и КБЖУ на 100 г. Новые продукты получают id после
+        наибольшего id в базе. Файл при этом не читается.
+        """
+        catalog = cls.__new__(cls)
+        catalog._products = list_products(connection)
+        catalog._next_id = (
+            max((product.id for product in catalog._products), default=0) + 1
+        )
+        return catalog
+
+    def save_to_database(self, connection: sqlite3.Connection) -> int:
+        """Записать продукты каталога в справочную базу SQLite вместо прежних.
+
+        Используется replace_products: одна транзакция, id, названия и
+        категории сохраняются, поэтому from_database восстановит тот же
+        каталог. Если база отклонила продукт, она остаётся прежней и
+        выбрасывается ValueError. Возвращает число записанных продуктов.
+        """
+        return replace_products(connection, self._products)
+
+    def find_by_category(self, category: str) -> tuple[Product, ...]:
+        """Продукты каталога из этой категории в порядке каталога.
+
+        Категория приводится через normalize_category: без учёта регистра
+        и лишних пробелов; неизвестная категория даёт ValueError.
+        """
+        key = normalize_category(category)
+        return tuple(p for p in self._products if p.category == key)
 
     @property
     def products(self) -> tuple[Product, ...]:
