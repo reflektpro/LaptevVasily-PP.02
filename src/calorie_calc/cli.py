@@ -1,8 +1,13 @@
-"""Консольное меню: импорт, поиск, порция, рацион, норма, отчёт, экспорт и правка каталога."""
+"""Консольное меню: импорт, поиск, порция, рацион, норма, отчёт, экспорт и правка каталога, справочник продуктов."""
+
+import sqlite3
+from pathlib import Path
 
 from calorie_calc.catalog import ProductCatalog
+from calorie_calc.categories import PRODUCT_CATEGORIES, count_by_category
 from calorie_calc.csv_import import CsvRowError
 from calorie_calc.json_import import JsonItemError
+from calorie_calc.database import check_database, connect_database, search_products
 from calorie_calc.diary import MEAL_TYPES, MealEntry, total_nutrients
 from calorie_calc.models import PortionNutrients, Product
 from calorie_calc.norm import ACTIVITY_LEVELS, compare_with_norm, daily_norm
@@ -20,6 +25,11 @@ MENU = """
 9. Изменить продукт в каталоге
 10. Дневная норма и сравнение с рационом
 11. Сохранить дневной отчёт в файл (TXT или CSV)
+12. Продукты категории
+13. Поиск по категории и калорийности
+14. Статистика справочника по категориям
+15. Загрузить каталог из справочной базы SQLite
+16. Сохранить каталог в справочную базу SQLite
 0. Выход"""
 
 
@@ -234,6 +244,124 @@ def _save_report(diary: list[MealEntry]) -> None:
     print(f"Отчёт сохранён: {saved} (записей: {len(diary)}).")
 
 
+def _print_product(product: Product) -> None:
+    print(
+        f"{product.name} ({product.category}): {product.kcal_per_100g:g} ккал на 100 г "
+        f"(Б {product.protein_per_100g:g}, Ж {product.fat_per_100g:g}, "
+        f"У {product.carbs_per_100g:g})"
+    )
+
+
+def _category_products(catalog: ProductCatalog) -> None:
+    """Показать продукты одной категории каталога."""
+    print("Категории: " + ", ".join(PRODUCT_CATEGORIES) + ".")
+    try:
+        found = catalog.find_by_category(input("Категория: "))
+    except ValueError as error:
+        print(f"Ошибка: {error}")
+        return
+    if not found:
+        print("В категории нет продуктов.")
+        return
+    for product in found:
+        _print_product(product)
+    print(f"Продуктов в категории: {len(found)}.")
+
+
+def _optional_kcal(prompt: str) -> float | None:
+    """Спросить границу калорийности; пустой ввод — без границы."""
+    text = input(prompt).strip()
+    return _read_number(text) if text else None
+
+
+def _reference_search(catalog: ProductCatalog) -> None:
+    """Поиск по части названия, категории и диапазону калорийности на 100 г.
+
+    Пустой ввод не ограничивает условие. Каталог копируется в базу SQLite
+    в памяти, поиск выполняет search_products.
+    """
+    query = input("Часть названия (пусто — любое): ")
+    category = input("Категория (пусто — любая): ").strip() or None
+    try:
+        low = _optional_kcal("Калорийность от, ккал на 100 г (пусто — без границы): ")
+        high = _optional_kcal("Калорийность до, ккал на 100 г (пусто — без границы): ")
+        connection = connect_database()
+        try:
+            catalog.save_to_database(connection)
+            found = search_products(connection, query, category, low, high)
+        finally:
+            connection.close()
+    except (ValueError, TypeError) as error:
+        print(f"Ошибка: {error}")
+        return
+    if not found:
+        print("Ничего не найдено.")
+        return
+    for product in found:
+        _print_product(product)
+    print(f"Найдено продуктов: {len(found)}.")
+
+
+def _statistics(catalog: ProductCatalog) -> None:
+    """Число продуктов и средняя калорийность по категориям каталога."""
+    products = catalog.products
+    counts = count_by_category(products)
+    for category, count in counts.items():
+        if count:
+            kcal = [p.kcal_per_100g for p in products if p.category == category]
+            average = round(sum(kcal) / count, 1)
+            print(f"{category}: {count} (в среднем {average:g} ккал на 100 г)")
+        else:
+            print(f"{category}: 0")
+    filled = sum(1 for count in counts.values() if count)
+    print(f"Всего продуктов: {len(products)}, категорий с продуктами: {filled} из {len(counts)}.")
+
+
+def _load_database(catalog: ProductCatalog) -> ProductCatalog:
+    """Заменить каталог продуктами из файла справочной базы SQLite."""
+    path = input("Путь к файлу базы SQLite: ").strip()
+    if not path or not Path(path).is_file():
+        print("Файл базы не найден.")
+        return catalog
+    try:
+        connection = connect_database(path)
+    except (ValueError, sqlite3.DatabaseError):
+        print("Не удалось открыть справочную базу.")
+        return catalog
+    try:
+        new_catalog = ProductCatalog.from_database(connection)
+        problems = check_database(connection)
+    finally:
+        connection.close()
+    print(f"Загружено продуктов из базы: {len(new_catalog)}.")
+    if problems:
+        print(f"Проверка базы нашла проблем: {len(problems)}.")
+        for problem in problems:
+            print(f"- {problem}")
+    return new_catalog
+
+
+def _save_database(catalog: ProductCatalog) -> None:
+    """Записать каталог в файл справочной базы SQLite вместо прежних продуктов."""
+    path = input("Путь к файлу базы SQLite для сохранения: ").strip()
+    if not path:
+        print("Не указан путь к файлу базы.")
+        return
+    try:
+        connection = connect_database(path)
+    except (ValueError, sqlite3.DatabaseError):
+        print("Не удалось открыть справочную базу.")
+        return
+    try:
+        saved = catalog.save_to_database(connection)
+    except ValueError as error:
+        print(f"Ошибка: {error}")
+        return
+    finally:
+        connection.close()
+    print(f"Сохранено продуктов в базу: {saved}.")
+
+
 def run(catalog: ProductCatalog | None = None) -> None:
     """Цикл меню до выбора пункта «Выход»."""
     if catalog is None:
@@ -266,5 +394,15 @@ def run(catalog: ProductCatalog | None = None) -> None:
             _norm(diary)
         elif choice == "11":
             _save_report(diary)
+        elif choice == "12":
+            _category_products(catalog)
+        elif choice == "13":
+            _reference_search(catalog)
+        elif choice == "14":
+            _statistics(catalog)
+        elif choice == "15":
+            catalog = _load_database(catalog)
+        elif choice == "16":
+            _save_database(catalog)
         else:
             print("Неизвестный пункт меню.")

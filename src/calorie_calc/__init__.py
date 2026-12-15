@@ -41,7 +41,7 @@ from calorie_calc.models import PortionNutrients, Product, calculate_portion
 from calorie_calc.report import export_report_csv, export_report_text
 from calorie_calc.norm import ACTIVITY_LEVELS, compare_with_norm, daily_norm
 
-__version__ = "1.9.0"
+__version__ = "1.10.0"
 
 __all__ = [
     "ACTIVITY_LEVELS",

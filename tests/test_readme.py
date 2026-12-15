@@ -28,7 +28,7 @@ def test_readme_has_user_guide_sections() -> None:
 def test_readme_lists_every_menu_item() -> None:
     text = _readme()
     items = [line.strip() for line in MENU.strip().splitlines()]
-    assert len(items) == 12
+    assert len(items) == 17
     for item in items:
         assert f"| {item} |" in text, item
 
